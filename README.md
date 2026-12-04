@@ -1,0 +1,29 @@
+# 🍫📚 Quote Cards — Chocolat & Livre
+
+Générateur de visuels Instagram aux couleurs de la chaîne **@chocolat_et_livres** : fond chocolat ou galaxy, titre manuscrit avec ligne dorée, doodles (étoiles, lunes, cœurs, fleurs) et watermark intégré.
+
+## Cartes disponibles
+
+- 📖 **Lecture du moment** — couverture centrale encadrée d'or, tags de genres autour (Mystères, Surnaturel, Cosy…), titre, auteur et barre de progression (page X sur Y)
+- 🔮 **Futures lectures (PAL)** — grille de 2 à 6 couvertures (3+2, 3+3, 2×2…) avec titres et auteurs, étoiles dorées entre les rangées
+
+## Utilisation
+
+1. Ouvre `index.html` dans un navigateur (double-clic suffit)
+2. Choisis le type de carte et le thème (🍫 Chocolat / 🌌 Galaxie)
+3. Remplis les champs, importe la (les) couverture(s)
+4. Clique **⬇️ Télécharger la carte (PNG)** — export en 1080×1350 (format post Instagram 4:5)
+
+Tout se passe dans le navigateur, aucune image n'est envoyée sur un serveur.
+
+## Police manuscrite
+
+L'appli utilise **Dreaming Outloud Sans Alt**. Si elle est disponible en ligne elle est chargée automatiquement ; sinon une police manuscrite similaire (Caveat) prend le relais. Pour la police exacte : importe ton fichier `.ttf`/`.otf` de la police dans le champ prévu — elle sera utilisée dans les cartes immédiatement.
+
+## Fichiers
+
+| Fichier    | Rôle                                                        |
+|------------|-------------------------------------------------------------|
+| `index.html` | Interface (formulaires + aperçu live + export PNG)        |
+| `cards.js`   | Moteur de rendu canvas (thèmes, doodles, grilles, textes) |
+| `test.js`    | Tests unitaires (`node test.js`)                          |

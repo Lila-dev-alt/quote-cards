@@ -279,13 +279,13 @@
     }
   }
 
-  function scatterDoodles(ctx, seed, theme, avoidRects) {
+  function generateDoodles(seed, avoidRects) {
     const rects = avoidRects || [];
     const rand = mulberry32(seed);
     const count = 8 + Math.floor(rand() * 5);
-    let placed = 0;
+    const out = [];
     let attempts = 0;
-    while (placed < count && attempts < 120) {
+    while (out.length < count && attempts < 120) {
       attempts++;
       const x = 70 + rand() * (W - 140);
       const y = 250 + rand() * (H - 430);
@@ -293,20 +293,38 @@
         (r) => x > r.x - 40 && x < r.x + r.w + 40 && y > r.y - 30 && y < r.y + r.h + 30
       );
       if (blocked) continue;
-      const kind = Math.floor(rand() * DOODLES.length);
-      const size = 9 + rand() * 9;
-      const alpha = 0.35 + rand() * 0.3;
-      drawDoodle(ctx, kind, x, y, size, theme.doodle, alpha, rand() > 0.5);
-      placed++;
+      out.push({
+        kind: Math.floor(rand() * DOODLES.length),
+        x,
+        y,
+        size: 9 + rand() * 9,
+        alpha: 0.35 + rand() * 0.3,
+        outline: rand() > 0.5
+      });
+    }
+    return out;
+  }
+
+  function drawDoodles(ctx, doodles, theme) {
+    for (const d of doodles || []) {
+      drawDoodle(ctx, d.kind, d.x, d.y, d.size, theme.doodle, d.alpha, d.outline);
     }
   }
+
+  const AVOID = {
+    moment: [
+      { x: (W - 430) / 2 - 40, y: 260, w: 510, h: 690 },
+      { x: 230, y: 940, w: 620, h: 330 }
+    ],
+    futures: []
+  };
 
   function drawMomentCard(ctx, data, theme, seed) {
     const coverW = 430;
     const coverH = 620;
     const cover = { x: (W - coverW) / 2, y: 290, w: coverW, h: coverH };
 
-    scatterDoodles(ctx, seed, theme, [cover, { x: 230, y: 940, w: 620, h: 330 }]);
+    drawDoodles(ctx, data.doodles, theme);
     drawCover(ctx, data.coverImg, cover.x, cover.y, coverW, coverH, theme, data.title || "couverture");
     drawGenreTags(ctx, data.genres || [], cover, theme);
 
@@ -369,7 +387,7 @@
     const startX = (W - gridW) / 2;
     const startY = 296;
 
-    scatterDoodles(ctx, seed, theme, null);
+    drawDoodles(ctx, data.doodles, theme);
 
     for (let i = 0; i < books.length; i++) {
       const b = books[i];
@@ -412,7 +430,7 @@
   }
 
   function render(canvas, data) {
-    const theme = THEMES[data.theme] || THEMES.chocolat;
+    const theme = resolveTheme(data.theme, data.accent);
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext("2d");
@@ -427,7 +445,13 @@
     drawWatermark(ctx, data.watermark, theme);
   }
 
-  const api = { THEMES, W, H, FONT_CURSIVE, FONT_SERIF, mulberry32, wrapText, roundRect, render, DOODLES };
+  function resolveTheme(themeName, accent) {
+    const base = THEMES[themeName] || THEMES.chocolat;
+    if (!accent) return base;
+    return Object.assign({}, base, { accent });
+  }
+
+  const api = { THEMES, W, H, FONT_CURSIVE, FONT_SERIF, mulberry32, wrapText, roundRect, render, DOODLES, generateDoodles, drawDoodles, AVOID, resolveTheme };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.quoteCards = api;

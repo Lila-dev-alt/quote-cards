@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chocolat & Livre — Générateur de quote cards</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+<link href="https://fonts.cdnfonts.com/css/dreaming-outloud-sans" rel="stylesheet">
+<style>
+  :root {
+    --bg: #1c0e06;
+    --card: #2e180b;
+    --border: #4a2c2a;
+    --accent: #e0aa6a;
+    --text: #f7ead9;
+    --muted: #b39a7d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Playfair Display", Georgia, serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px 16px 48px;
+  }
+  h1 { font-family: "Caveat", cursive; font-size: 2.4rem; text-align: center; color: var(--accent); }
+  .subtitle { text-align: center; color: var(--muted); margin-bottom: 20px; }
+  .wrap { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; align-items: flex-start; max-width: 1200px; margin: 0 auto; }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px;
+    width: 100%;
+    max-width: 420px;
+  }
+  .preview { max-width: 480px; width: 100%; position: sticky; top: 16px; }
+  canvas { width: 100%; border-radius: 12px; border: 1px solid var(--border); display: block; }
+  label { display: block; font-size: .85rem; color: var(--muted); margin: 14px 0 4px; }
+  input[type="text"], input[type="number"], select {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 1rem;
+  }
+  input[type="file"] { color: var(--muted); font-size: .85rem; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  .segment { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .segment button {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    padding: 10px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: .95rem;
+  }
+  .segment button.active { background: var(--accent); color: #2b1408; font-weight: 700; }
+  .book {
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    margin-top: 10px;
+  }
+  .book-head { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: .8rem; }
+  .book-head button { background: none; border: none; color: #e0705f; cursor: pointer; font-size: 1rem; }
+  .btn {
+    display: block;
+    width: 100%;
+    background: var(--accent);
+    color: #2b1408;
+    font-weight: 700;
+    border: none;
+    border-radius: 10px;
+    padding: 14px;
+    font-size: 1.05rem;
+    font-family: inherit;
+    cursor: pointer;
+    margin-top: 18px;
+  }
+  .btn.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); margin-top: 10px; }
+  .hint { color: var(--muted); font-size: .78rem; margin-top: 6px; line-height: 1.4; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<h1>🍫📚 Chocolat & Livre — mes quote cards</h1>
+<p class="subtitle">Lecture du moment · Futures lectures — post Instagram 4:5 (1080×1350)</p>
+
+<div class="wrap">
+  <div class="panel">
+    <div class="segment" id="typeSeg">
+      <button data-type="moment" class="active">📖 Lecture du moment</button>
+      <button data-type="futures">🔮 Futures lectures</button>
+    </div>
+
+    <label>Thème de fond</label>
+    <div class="segment" id="themeSeg">
+      <button data-theme="chocolat" class="active">🍫 Chocolat</button>
+      <button data-theme="galaxie">🌌 Galaxie</button>
+    </div>
+
+    <label>Titre de la carte</label>
+    <input type="text" id="label" placeholder="Lecture du moment">
+
+    <div id="momentFields">
+      <label>Couverture du livre</label>
+      <input type="file" id="cover" accept="image/*">
+      <label>Titre</label>
+      <input type="text" id="title" placeholder="Love at the Whisper Shop">
+      <label>Auteur</label>
+      <input type="text" id="author" placeholder="Auteur">
+      <label>Genres / tags (séparés par une virgule, max 6)</label>
+      <input type="text" id="genres" placeholder="Mystères, Surnaturel, Cosy, Romance, Automne">
+      <div class="row">
+        <div>
+          <label>Page actuelle</label>
+          <input type="number" id="page" min="0" placeholder="234">
+        </div>
+        <div>
+          <label>Pages totales</label>
+          <input type="number" id="pages" min="0" placeholder="412">
+        </div>
+      </div>
+    </div>
+
+    <div id="futureFields" class="hidden">
+      <label>Ma PAL (2 à 6 livres)</label>
+      <div id="bookList"></div>
+      <button class="btn secondary" id="addBook">+ Ajouter un livre</button>
+    </div>
+
+    <label>Watermark</label>
+    <input type="text" id="watermark" value="@chocolat_et_livres">
+
+    <label>Police manuscrite (optionnel)</label>
+    <input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2">
+    <p class="hint">Si tu as le fichier de « Dreaming Outloud Sans Alt », importe-le ici pour l'utiliser dans tes cartes (sinon une police manuscrite similaire est chargée du web en secours).</p>
+
+    <button class="btn" id="downloadBtn">⬇️ Télécharger la carte (PNG)</button>
+  </div>
+
+  <div class="preview">
+    <canvas id="canvas" width="1080" height="1350"></canvas>
+  </div>
+</div>
+
+<script src="cards.js"></script>
+<script>
+(function () {
+  const qc = window.quoteCards;
+  const canvas = document.getElementById("canvas");
+
+  const state = {
+    type: "moment",
+    theme: "chocolat",
+    coverImg: null,
+    books: []
+  };
+
+  function renderBooks() {
+    const list = document.getElementById("bookList");
+    list.innerHTML = "";
+    state.books.forEach((b, i) => {
+      const div = document.createElement("div");
+      div.className = "book";
+      div.innerHTML =
+        '<div class="book-head"><span>Livre ' + (i + 1) + '</span>' +
+        (state.books.length > 2 ? '<button data-remove="' + i + '" title="Supprimer">✕</button>' : "") + '</div>' +
+        '<label>Couverture</label><input type="file" accept="image/*" data-book-cover="' + i + '">' +
+        '<label>Titre</label><input type="text" data-book-title="' + i + '" placeholder="Titre" value="' + (b.title || "").replace(/"/g, "&quot;") + '">' +
+        '<label>Auteur</label><input type="text" data-book-author="' + i + '" placeholder="Auteur" value="' + (b.author || "").replace(/"/g, "&quot;") + '">';
+      list.appendChild(div);
+    });
+    list.querySelectorAll("input").forEach((inp) => {
+      inp.addEventListener("input", onBookInput);
+      inp.addEventListener("change", onBookInput);
+    });
+  }
+
+  function onBookInput(e) {
+    const t = e.target;
+    const idx = parseInt(t.dataset.bookTitle || t.dataset.bookAuthor || t.dataset.bookCover, 10);
+    if (isNaN(idx)) return;
+    if (t.dataset.bookCover !== undefined) {
+      if (t.files && t.files[0]) {
+        const img = new Image();
+        img.onload = () => { state.books[idx].img = img; draw(); };
+        img.src = URL.createObjectURL(t.files[0]);
+      }
+    } else if (t.dataset.bookTitle !== undefined) {
+      state.books[idx].title = t.value;
+    } else {
+      state.books[idx].author = t.value;
+    }
+    draw();
+  }
+
+  function getData() {
+    return {
+      type: state.type,
+      theme: state.theme,
+      label: document.getElementById("label").value,
+      watermark: document.getElementById("watermark").value,
+      coverImg: state.coverImg,
+      title: document.getElementById("title").value,
+      author: document.getElementById("author").value,
+      genres: document.getElementById("genres").value.split(",").map((s) => s.trim()).filter(Boolean),
+      page: parseInt(document.getElementById("page").value, 10) || 0,
+      pages: parseInt(document.getElementById("pages").value, 10) || 0,
+      books: state.books
+    };
+  }
+
+  function draw() {
+    qc.render(canvas, getData());
+  }
+
+  document.getElementById("typeSeg").addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    state.type = btn.dataset.type;
+    document.querySelectorAll("#typeSeg button").forEach((b) => b.classList.toggle("active", b === btn));
+    document.getElementById("momentFields").classList.toggle("hidden", state.type !== "moment");
+    document.getElementById("futureFields").classList.toggle("hidden", state.type !== "futures");
+    draw();
+  });
+
+  document.getElementById("themeSeg").addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    state.theme = btn.dataset.theme;
+    document.querySelectorAll("#themeSeg button").forEach((b) => b.classList.toggle("active", b === btn));
+    draw();
+  });
+
+  document.getElementById("cover").addEventListener("change", (e) => {
+    if (e.target.files && e.target.files[0]) {
+      const img = new Image();
+      img.onload = () => { state.coverImg = img; draw(); };
+      img.src = URL.createObjectURL(e.target.files[0]);
+    }
+  });
+
+  ["label", "title", "author", "genres", "page", "pages", "watermark"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", draw);
+  });
+
+  document.getElementById("addBook").addEventListener("click", () => {
+    if (state.books.length < 6) {
+      state.books.push({ img: null, title: "", author: "" });
+      renderBooks();
+      draw();
+    }
+  });
+
+  document.getElementById("bookList").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-remove]");
+    if (!btn) return;
+    const i = parseInt(btn.dataset.remove, 10);
+    if (state.books.length > 2) {
+      state.books.splice(i, 1);
+      renderBooks();
+      draw();
+    }
+  });
+
+  document.getElementById("fontFile").addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const buf = await file.arrayBuffer();
+    const font = new FontFace("Dreaming Outloud Sans Alt", buf);
+    await font.load();
+    document.fonts.add(font);
+    draw();
+  });
+
+  document.getElementById("downloadBtn").addEventListener("click", () => {
+    const link = document.createElement("a");
+    link.download = (state.type === "futures" ? "futures-lectures" : "lecture-du-moment") + ".png";
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  });
+
+  state.books = [
+    { img: null, title: "", author: "" },
+    { img: null, title: "", author: "" },
+    { img: null, title: "", author: "" }
+  ];
+  renderBooks();
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(draw);
+  }
+  draw();
+})();
+</script>
+</body>
+</html>

@@ -32,4 +32,16 @@ for (const [name, theme] of Object.entries(qc.THEMES)) {
 
 assert(qc.DOODLES.length === 4, "4 types de doodles attendus");
 
+const d1 = qc.generateDoodles(42, qc.AVOID.moment);
+const d2 = qc.generateDoodles(42, qc.AVOID.moment);
+assert(d1.length > 0 && d1.length === d2.length, "generateDoodles déterministe");
+assert(d1.every((d, i) => d.x === d2[i].x && d.y === d2[i].y), "positions identiques pour un même seed");
+assert(d1.every((d) => d.x >= 70 && d.x <= qc.W - 70 && d.y >= 250 && d.y <= qc.H - 180), "doodles dans les limites de la carte");
+const coverRect = qc.AVOID.moment[0];
+assert(d1.every((d) => !(d.x > coverRect.x - 40 && d.x < coverRect.x + coverRect.w + 40 && d.y > coverRect.y - 30 && d.y < coverRect.y + coverRect.h + 30)), "doodles hors de la zone couverture");
+
+const themed = qc.resolveTheme("galaxie", "#ff0000");
+assert(themed.accent === "#ff0000" && themed.bgMid === qc.THEMES.galaxie.bgMid, "resolveTheme surcharge l'accent seulement");
+assert(qc.resolveTheme("galaxie").accent === qc.THEMES.galaxie.accent, "accent par défaut conservé");
+
 console.log("Tous les tests quote-cards passent ✅");

@@ -183,14 +183,25 @@
     drawGoldenLine(ctx, y + 74, theme);
   }
 
+  function drawSpacedText(ctx, text, cx, y, spacing) {
+    const chars = Array.from(text);
+    let total = 0;
+    for (const c of chars) total += ctx.measureText(c).width + spacing;
+    total -= spacing;
+    let x = cx - total / 2;
+    for (const c of chars) {
+      ctx.fillText(c, x, y);
+      x += ctx.measureText(c).width + spacing;
+    }
+    return total;
+  }
+
   function drawWatermark(ctx, text, theme) {
     if (!text) return;
-    ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
-    ctx.font = "34px " + FONT_CURSIVE;
-    ctx.textAlign = "right";
+    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.font = "38px " + FONT_CURSIVE;
     ctx.textBaseline = "middle";
-    ctx.fillText(text, W - 80, H - 84);
-    ctx.textAlign = "left";
+    drawSpacedText(ctx, text, W / 2, H - 66, 6);
   }
 
   function drawCover(ctx, img, x, y, w, h, theme, placeholderText) {
@@ -268,51 +279,73 @@
     }
   }
 
-  function scatterDoodles(ctx, seed, theme, avoidRect) {
+  function generateDoodles(seed, avoidRects) {
+    const rects = avoidRects || [];
     const rand = mulberry32(seed);
-    const spots = [
-      [70, 300], [1010, 300], [60, 700], [1020, 700],
-      [80, 1080], [1000, 1080], [200, 190], [880, 190],
-      [300, 1240], [780, 1240]
-    ];
-    let placed = 0;
-    for (const [x, y] of spots) {
-      if (avoidRect && x > avoidRect.x && x < avoidRect.x + avoidRect.w && y > avoidRect.y && y < avoidRect.y + avoidRect.h) continue;
-      const kind = Math.floor(rand() * DOODLES.length);
-      const size = 9 + rand() * 8;
-      const alpha = 0.35 + rand() * 0.3;
-      drawDoodle(ctx, kind, x, y, size, theme.doodle, alpha, rand() > 0.5);
-      placed++;
+    const count = 8 + Math.floor(rand() * 5);
+    const out = [];
+    let attempts = 0;
+    while (out.length < count && attempts < 120) {
+      attempts++;
+      const x = 70 + rand() * (W - 140);
+      const y = 250 + rand() * (H - 430);
+      const blocked = rects.some(
+        (r) => x > r.x - 40 && x < r.x + r.w + 40 && y > r.y - 30 && y < r.y + r.h + 30
+      );
+      if (blocked) continue;
+      out.push({
+        kind: Math.floor(rand() * DOODLES.length),
+        x,
+        y,
+        size: 9 + rand() * 9,
+        alpha: 0.35 + rand() * 0.3,
+        outline: rand() > 0.5
+      });
+    }
+    return out;
+  }
+
+  function drawDoodles(ctx, doodles, theme) {
+    for (const d of doodles || []) {
+      drawDoodle(ctx, d.kind, d.x, d.y, d.size, theme.doodle, d.alpha, d.outline);
     }
   }
 
-  function drawMomentCard(ctx, data, theme) {
-    const coverW = 430;
-    const coverH = 640;
-    const cover = { x: (W - coverW) / 2, y: 300, w: coverW, h: coverH };
+  const AVOID = {
+    moment: [
+      { x: (W - 430) / 2 - 40, y: 260, w: 510, h: 690 },
+      { x: 230, y: 940, w: 620, h: 330 }
+    ],
+    futures: []
+  };
 
-    scatterDoodles(ctx, 7, theme, cover);
+  function drawMomentCard(ctx, data, theme, seed) {
+    const coverW = 430;
+    const coverH = 620;
+    const cover = { x: (W - coverW) / 2, y: 290, w: coverW, h: coverH };
+
+    drawDoodles(ctx, data.doodles, theme);
     drawCover(ctx, data.coverImg, cover.x, cover.y, coverW, coverH, theme, data.title || "couverture");
     drawGenreTags(ctx, data.genres || [], cover, theme);
 
-    let y = cover.y + coverH + 96;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
 
+    let titleY = 982;
     const titleLines = wrapText(ctx, data.title || "Titre du livre", W - 220, 2);
     ctx.fillStyle = theme.text;
     ctx.font = "600 58px " + FONT_SERIF;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
     for (const line of titleLines) {
-      ctx.fillText(line, W / 2, y);
-      y += 72;
+      ctx.fillText(line, W / 2, titleY);
+      titleY += 70;
     }
-    y += 10;
 
+    let y = titleY - 8;
     if (data.author) {
       ctx.fillStyle = theme.accent;
       ctx.font = "44px " + FONT_CURSIVE;
       ctx.fillText(data.author, W / 2, y);
-      y += 74;
+      y += 58;
     }
 
     if (data.pages > 0 && data.page > 0) {
@@ -328,7 +361,7 @@
 
       ctx.fillStyle = theme.muted;
       ctx.font = "30px " + FONT_SERIF;
-      ctx.fillText("Page " + data.page + " sur " + data.pages, W / 2, y + 52);
+      ctx.fillText("Page " + data.page + " sur " + data.pages + "  ·  " + pct + " %", W / 2, y + 50);
     }
     ctx.textAlign = "left";
   }
@@ -339,7 +372,7 @@
     return { cols: 3, rows: Math.ceil(n / 3) };
   }
 
-  function drawFutureCard(ctx, data, theme) {
+  function drawFutureCard(ctx, data, theme, seed) {
     const books = (data.books || []).filter((b) => b.title || b.img || b.author);
     const n = Math.max(1, Math.min(6, books.length));
     const { cols, rows } = gridFor(n);
@@ -354,7 +387,7 @@
     const startX = (W - gridW) / 2;
     const startY = 296;
 
-    scatterDoodles(ctx, 13, theme, null);
+    drawDoodles(ctx, data.doodles, theme);
 
     for (let i = 0; i < books.length; i++) {
       const b = books[i];
@@ -386,7 +419,7 @@
 
     if (rows > 1) {
       ctx.fillStyle = theme.accent;
-      const gy = startY + coverH + gapY / 2;
+      const gy = startY + coverH + gapY / 2; // eslint-disable-line
       const usedCols = Math.min(cols, books.length - cols);
       const rowW = usedCols * coverW + (usedCols - 1) * gapX;
       for (let k = 0; k < 3; k++) {
@@ -397,22 +430,28 @@
   }
 
   function render(canvas, data) {
-    const theme = THEMES[data.theme] || THEMES.chocolat;
+    const theme = resolveTheme(data.theme, data.accent);
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext("2d");
     ctx.clearRect(0, 0, W, H);
 
-    drawBackground(ctx, theme, data.theme === "galaxie" ? 1234 : 77);
+    const seed = data.seed || 77;
+    drawBackground(ctx, theme, seed * 3 + 11);
     drawLabel(ctx, data.label || (data.type === "futures" ? "Futures lectures" : "Lecture du moment"), 168, theme);
-
-    if (data.type === "futures") drawFutureCard(ctx, data, theme);
-    else drawMomentCard(ctx, data, theme);
+    if (data.type === "futures") drawFutureCard(ctx, data, theme, seed);
+    else drawMomentCard(ctx, data, theme, seed);
 
     drawWatermark(ctx, data.watermark, theme);
   }
 
-  const api = { THEMES, W, H, FONT_CURSIVE, FONT_SERIF, mulberry32, wrapText, roundRect, render, DOODLES };
+  function resolveTheme(themeName, accent) {
+    const base = THEMES[themeName] || THEMES.chocolat;
+    if (!accent) return base;
+    return Object.assign({}, base, { accent });
+  }
+
+  const api = { THEMES, W, H, FONT_CURSIVE, FONT_SERIF, mulberry32, wrapText, roundRect, render, DOODLES, generateDoodles, drawDoodles, AVOID, resolveTheme };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.quoteCards = api;

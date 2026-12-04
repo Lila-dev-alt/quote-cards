@@ -35,7 +35,9 @@
     max-width: 420px;
   }
   .preview { max-width: 480px; width: 100%; position: sticky; top: 16px; }
-  canvas { width: 100%; border-radius: 12px; border: 1px solid var(--border); display: block; }
+  .canvas-wrap { position: relative; }
+  canvas { width: 100%; border-radius: 12px; border: 1px solid var(--border); display: block; touch-action: none; }
+  canvas.doodle-mode { cursor: grab; }
   label { display: block; font-size: .85rem; color: var(--muted); margin: 14px 0 4px; }
   input[type="text"], input[type="number"], select {
     width: 100%;
@@ -62,6 +64,17 @@
     font-size: .95rem;
   }
   .segment button.active { background: var(--accent); color: #2b1408; font-weight: 700; }
+  .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+  .swatch {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    background: var(--sw);
+    position: relative;
+  }
+  .swatch.auto { background: conic-gradient(#e0aa6a, #c9a7ff, #e8a0b4, #a8c5a0, #e0aa6a); }
+  .swatch.active { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
   .book {
     border: 1px dashed var(--border);
     border-radius: 10px;
@@ -87,6 +100,30 @@
   .btn.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); margin-top: 10px; }
   .hint { color: var(--muted); font-size: .78rem; margin-top: 6px; line-height: 1.4; }
   .hidden { display: none; }
+  .search-results { margin-top: 6px; }
+  .search-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: .85rem;
+  }
+  .search-item:hover { background: rgba(224, 170, 106, 0.15); }
+  .search-item img { width: 28px; height: 42px; object-fit: cover; border-radius: 3px; flex-shrink: 0; }
+  .search-item span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .search-item small { color: var(--muted); flex-shrink: 0; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .search-empty { color: var(--muted); font-size: .8rem; padding: 6px; }
+  .history-item {
+    display: flex; align-items: center; gap: 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-top: 8px;
+    font-size: .85rem;
+  }
+  .history-item span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .history-item button { background: none; border: none; cursor: pointer; font-size: .9rem; color: var(--text); }
+  .history-item button.del { color: #e0705f; }
 </style>
 </head>
 <body>
@@ -106,10 +143,28 @@
       <button data-theme="galaxie">🌌 Galaxie</button>
     </div>
 
+    <label>Couleur d'accent (doré par défaut)</label>
+    <div class="swatches" id="swatches">
+      <button class="swatch auto active" data-accent="" title="Doré du thème"></button>
+      <button class="swatch" data-accent="#e0aa6a" style="--sw:#e0aa6a" title="Or"></button>
+      <button class="swatch" data-accent="#c97b4a" style="--sw:#c97b4a" title="Cuivre"></button>
+      <button class="swatch" data-accent="#c9a7ff" style="--sw:#c9a7ff" title="Lavande"></button>
+      <button class="swatch" data-accent="#e8a0b4" style="--sw:#e8a0b4" title="Rose"></button>
+      <button class="swatch" data-accent="#a8c5a0" style="--sw:#a8c5a0" title="Sauge"></button>
+    </div>
+
+    <button class="btn secondary" id="shuffleBtn">🎲 Mélanger le décor</button>
+    <p class="hint">Après le mélange : <strong>glisse</strong> un petit élément pour le déplacer, <strong>double-clique</strong> dessus pour le supprimer.</p>
+    <button class="btn secondary" id="addDoodleBtn">＋ Ajouter un élément</button>
+
     <label>Titre de la carte</label>
     <input type="text" id="label" placeholder="Lecture du moment">
 
     <div id="momentFields">
+      <label>🔍 Couverture automatique (Open Library, connexion requise)</label>
+      <input type="text" id="searchMain" placeholder="Titre du livre…">
+      <div class="search-results" id="searchMainResults"></div>
+
       <label>Couverture du livre</label>
       <input type="file" id="cover" accept="image/*">
       <label>Titre</label>
@@ -141,13 +196,19 @@
 
     <label>Police manuscrite (optionnel)</label>
     <input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2">
-    <p class="hint">Si tu as le fichier de « Dreaming Outloud Sans Alt », importe-le ici pour l'utiliser dans tes cartes (sinon une police manuscrite similaire est chargée du web en secours).</p>
+    <p class="hint">Si tu as le fichier de « Dreaming Outloud Sans Alt », importe-le ici pour l'utiliser dans tes cartes.</p>
 
     <button class="btn" id="downloadBtn">⬇️ Télécharger la carte (PNG)</button>
+
+    <label>🕘 Historique (10 dernières cartes, sauvegardé sur cet appareil)</label>
+    <div id="historyList"></div>
   </div>
 
   <div class="preview">
-    <canvas id="canvas" width="1080" height="1350"></canvas>
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="canvas" width="1080" height="1350"></canvas>
+    </div>
+    <p class="hint" style="text-align:center">Astuce : glisse les doodles directement sur l'aperçu, double-clic pour supprimer.</p>
   </div>
 </div>
 
@@ -160,12 +221,217 @@
   const state = {
     type: "moment",
     theme: "chocolat",
+    accent: "",
+    seed: 42,
+    doodles: qc.generateDoodles(42, qc.AVOID.moment),
     coverImg: null,
     books: []
   };
 
+  const $ = (id) => document.getElementById(id);
+
+  function escapeHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function getData() {
+    return {
+      type: state.type,
+      theme: state.theme,
+      accent: state.accent,
+      seed: state.seed,
+      doodles: state.doodles,
+      label: $("label").value,
+      watermark: $("watermark").value,
+      coverImg: state.coverImg,
+      title: $("title").value,
+      author: $("author").value,
+      genres: $("genres").value.split(",").map((s) => s.trim()).filter(Boolean),
+      page: parseInt($("page").value, 10) || 0,
+      pages: parseInt($("pages").value, 10) || 0,
+      books: state.books
+    };
+  }
+
+  function draw() {
+    qc.render(canvas, getData());
+  }
+
+  /* ---------- type, thème, accent ---------- */
+
+  $("typeSeg").addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    state.type = btn.dataset.type;
+    document.querySelectorAll("#typeSeg button").forEach((b) => b.classList.toggle("active", b === btn));
+    $("momentFields").classList.toggle("hidden", state.type !== "moment");
+    $("futureFields").classList.toggle("hidden", state.type !== "futures");
+    draw();
+  });
+
+  $("themeSeg").addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    state.theme = btn.dataset.theme;
+    document.querySelectorAll("#themeSeg button").forEach((b) => b.classList.toggle("active", b === btn));
+    draw();
+  });
+
+  $("swatches").addEventListener("click", (e) => {
+    const btn = e.target.closest(".swatch");
+    if (!btn) return;
+    state.accent = btn.dataset.accent;
+    document.querySelectorAll(".swatch").forEach((b) => b.classList.toggle("active", b === btn));
+    draw();
+  });
+
+  /* ---------- doodles : mélange, ajout, glisser, supprimer ---------- */
+
+  $("shuffleBtn").addEventListener("click", () => {
+    state.seed = 1 + Math.floor(Math.random() * 1000000000);
+    state.doodles = qc.generateDoodles(state.seed, qc.AVOID[state.type]);
+    draw();
+  });
+
+  $("addDoodleBtn").addEventListener("click", () => {
+    state.doodles.push({
+      kind: Math.floor(Math.random() * qc.DOODLES.length),
+      x: 150 + Math.random() * (qc.W - 300),
+      y: 260 + Math.random() * 300,
+      size: 12,
+      alpha: 0.6,
+      outline: Math.random() > 0.5
+    });
+    draw();
+  });
+
+  function canvasPoint(e) {
+    const r = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - r.left) * (qc.W / r.width),
+      y: (e.clientY - r.top) * (qc.H / r.height)
+    };
+  }
+
+  function hitDoodle(pt) {
+    for (let i = state.doodles.length - 1; i >= 0; i--) {
+      const d = state.doodles[i];
+      const dist = Math.hypot(pt.x - d.x, pt.y - d.y);
+      if (dist < d.size * 1.6 + 12) return i;
+    }
+    return -1;
+  }
+
+  let dragIdx = -1;
+  canvas.classList.add("doodle-mode");
+
+  canvas.addEventListener("pointerdown", (e) => {
+    const pt = canvasPoint(e);
+    dragIdx = hitDoodle(pt);
+    if (dragIdx !== -1) {
+      canvas.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    }
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (dragIdx === -1) return;
+    const pt = canvasPoint(e);
+    state.doodles[dragIdx].x = Math.max(20, Math.min(qc.W - 20, pt.x));
+    state.doodles[dragIdx].y = Math.max(20, Math.min(qc.H - 20, pt.y));
+    draw();
+  });
+
+  canvas.addEventListener("pointerup", () => { dragIdx = -1; });
+
+  canvas.addEventListener("dblclick", (e) => {
+    const pt = canvasPoint(e);
+    const idx = hitDoodle(pt);
+    if (idx !== -1) {
+      state.doodles.splice(idx, 1);
+      draw();
+    }
+  });
+
+  /* ---------- champs simples ---------- */
+
+  ["label", "title", "author", "genres", "page", "pages", "watermark"].forEach((id) => {
+    $(id).addEventListener("input", draw);
+  });
+
+  $("cover").addEventListener("change", (e) => {
+    if (e.target.files && e.target.files[0]) {
+      const img = new Image();
+      img.onload = () => { state.coverImg = img; draw(); };
+      img.src = URL.createObjectURL(e.target.files[0]);
+    }
+  });
+
+  /* ---------- recherche de couverture (Open Library) ---------- */
+
+  let searchTimer = null;
+
+  function coverUrl(coverId, size) {
+    return "https://covers.openlibrary.org/b/id/" + coverId + "-" + size + ".jpg";
+  }
+
+  function loadCover(coverId, cb) {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => cb(img);
+    img.onerror = () => cb(null);
+    img.src = coverUrl(coverId, "L");
+  }
+
+  function runSearch(q, resultsEl, onPick) {
+    if (!q || q.length < 2) { resultsEl.innerHTML = ""; return; }
+    fetch("https://openlibrary.org/search.json?q=" + encodeURIComponent(q) + "&limit=6&fields=title,author_name,cover_i")
+      .then((r) => r.json())
+      .then((d) => {
+        resultsEl.innerHTML = "";
+        const docs = (d.docs || []).filter((doc) => doc.cover_i).slice(0, 5);
+        if (!docs.length) {
+          resultsEl.innerHTML = '<div class="search-empty">Aucun résultat avec couverture</div>';
+          return;
+        }
+        docs.forEach((doc) => {
+          const div = document.createElement("div");
+          div.className = "search-item";
+          div.innerHTML =
+            '<img src="' + coverUrl(doc.cover_i, "S") + '" alt="">' +
+            '<span>' + escapeHtml(doc.title) + '</span>' +
+            '<small>' + escapeHtml(doc.author_name ? doc.author_name[0] : "") + '</small>';
+          div.addEventListener("click", () => {
+            resultsEl.innerHTML = "";
+            loadCover(doc.cover_i, (img) => onPick(img, doc));
+          });
+          resultsEl.appendChild(div);
+        });
+      })
+      .catch(() => {
+        resultsEl.innerHTML = '<div class="search-empty">Recherche indisponible (hors ligne ?)</div>';
+      });
+  }
+
+  function attachSearch(input, resultsEl, onPick) {
+    input.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      const q = input.value;
+      searchTimer = setTimeout(() => runSearch(q, resultsEl, onPick), 400);
+    });
+  }
+
+  attachSearch($("searchMain"), $("searchMainResults"), (img, doc) => {
+    if (img) state.coverImg = img;
+    $("title").value = doc.title;
+    if (doc.author_name) $("author").value = doc.author_name[0];
+    draw();
+  });
+
+  /* ---------- livres (futures lectures) ---------- */
+
   function renderBooks() {
-    const list = document.getElementById("bookList");
+    const list = $("bookList");
     list.innerHTML = "";
     state.books.forEach((b, i) => {
       const div = document.createElement("div");
@@ -173,14 +439,29 @@
       div.innerHTML =
         '<div class="book-head"><span>Livre ' + (i + 1) + '</span>' +
         (state.books.length > 2 ? '<button data-remove="' + i + '" title="Supprimer">✕</button>' : "") + '</div>' +
+        '<label>🔍 Recherche auto</label><input type="text" data-book-search="' + i + '" placeholder="Titre du livre…">' +
+        '<div class="search-results" data-book-results="' + i + '"></div>' +
         '<label>Couverture</label><input type="file" accept="image/*" data-book-cover="' + i + '">' +
-        '<label>Titre</label><input type="text" data-book-title="' + i + '" placeholder="Titre" value="' + (b.title || "").replace(/"/g, "&quot;") + '">' +
-        '<label>Auteur</label><input type="text" data-book-author="' + i + '" placeholder="Auteur" value="' + (b.author || "").replace(/"/g, "&quot;") + '">';
+        '<label>Titre</label><input type="text" data-book-title="' + i + '" placeholder="Titre" value="' + escapeHtml(b.title) + '">' +
+        '<label>Auteur</label><input type="text" data-book-author="' + i + '" placeholder="Auteur" value="' + escapeHtml(b.author) + '">';
       list.appendChild(div);
     });
+
     list.querySelectorAll("input").forEach((inp) => {
-      inp.addEventListener("input", onBookInput);
-      inp.addEventListener("change", onBookInput);
+      if (inp.dataset.bookSearch !== undefined) {
+        const i = inp.dataset.bookSearch;
+        attachSearch(inp, list.querySelector('[data-book-results="' + i + '"]'), (img, doc) => {
+          const idx = parseInt(i, 10);
+          if (img) state.books[idx].img = img;
+          state.books[idx].title = doc.title;
+          state.books[idx].author = doc.author_name ? doc.author_name[0] : "";
+          renderBooks();
+          draw();
+        });
+      } else {
+        inp.addEventListener("input", onBookInput);
+        inp.addEventListener("change", onBookInput);
+      }
     });
   }
 
@@ -202,57 +483,7 @@
     draw();
   }
 
-  function getData() {
-    return {
-      type: state.type,
-      theme: state.theme,
-      label: document.getElementById("label").value,
-      watermark: document.getElementById("watermark").value,
-      coverImg: state.coverImg,
-      title: document.getElementById("title").value,
-      author: document.getElementById("author").value,
-      genres: document.getElementById("genres").value.split(",").map((s) => s.trim()).filter(Boolean),
-      page: parseInt(document.getElementById("page").value, 10) || 0,
-      pages: parseInt(document.getElementById("pages").value, 10) || 0,
-      books: state.books
-    };
-  }
-
-  function draw() {
-    qc.render(canvas, getData());
-  }
-
-  document.getElementById("typeSeg").addEventListener("click", (e) => {
-    const btn = e.target.closest("button");
-    if (!btn) return;
-    state.type = btn.dataset.type;
-    document.querySelectorAll("#typeSeg button").forEach((b) => b.classList.toggle("active", b === btn));
-    document.getElementById("momentFields").classList.toggle("hidden", state.type !== "moment");
-    document.getElementById("futureFields").classList.toggle("hidden", state.type !== "futures");
-    draw();
-  });
-
-  document.getElementById("themeSeg").addEventListener("click", (e) => {
-    const btn = e.target.closest("button");
-    if (!btn) return;
-    state.theme = btn.dataset.theme;
-    document.querySelectorAll("#themeSeg button").forEach((b) => b.classList.toggle("active", b === btn));
-    draw();
-  });
-
-  document.getElementById("cover").addEventListener("change", (e) => {
-    if (e.target.files && e.target.files[0]) {
-      const img = new Image();
-      img.onload = () => { state.coverImg = img; draw(); };
-      img.src = URL.createObjectURL(e.target.files[0]);
-    }
-  });
-
-  ["label", "title", "author", "genres", "page", "pages", "watermark"].forEach((id) => {
-    document.getElementById(id).addEventListener("input", draw);
-  });
-
-  document.getElementById("addBook").addEventListener("click", () => {
+  $("addBook").addEventListener("click", () => {
     if (state.books.length < 6) {
       state.books.push({ img: null, title: "", author: "" });
       renderBooks();
@@ -260,7 +491,7 @@
     }
   });
 
-  document.getElementById("bookList").addEventListener("click", (e) => {
+  $("bookList").addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-remove]");
     if (!btn) return;
     const i = parseInt(btn.dataset.remove, 10);
@@ -271,7 +502,9 @@
     }
   });
 
-  document.getElementById("fontFile").addEventListener("change", async (e) => {
+  /* ---------- police ---------- */
+
+  $("fontFile").addEventListener("change", async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     const buf = await file.arrayBuffer();
@@ -281,12 +514,158 @@
     draw();
   });
 
-  document.getElementById("downloadBtn").addEventListener("click", () => {
+  /* ---------- historique (localStorage) ---------- */
+
+  const HISTORY_KEY = "qc_history_v1";
+
+  function imgToDataURL(img) {
+    try {
+      const c = document.createElement("canvas");
+      c.width = 300;
+      c.height = 450;
+      const x = c.getContext("2d");
+      const scale = Math.max(300 / img.width, 450 / img.height);
+      const dw = img.width * scale;
+      const dh = img.height * scale;
+      x.drawImage(img, (300 - dw) / 2, (450 - dh) / 2, dw, dh);
+      return c.toDataURL("image/jpeg", 0.75);
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function loadHistory() {
+    try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; }
+    catch (err) { return []; }
+  }
+
+  function saveHistory(list) {
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(list)); }
+    catch (err) { alert("Impossible de sauvegarder (stockage plein ?)"); }
+  }
+
+  function addToHistory(data) {
+    const entry = {
+      date: Date.now(),
+      type: data.type,
+      theme: data.theme,
+      accent: data.accent,
+      seed: data.seed,
+      label: data.label,
+      watermark: data.watermark,
+      title: data.title,
+      author: data.author,
+      genres: data.genres,
+      page: data.page,
+      pages: data.pages,
+      doodles: data.doodles,
+      cover: data.coverImg ? imgToDataURL(data.coverImg) : null,
+      books: data.books.map((b) => ({
+        title: b.title,
+        author: b.author,
+        cover: b.img ? imgToDataURL(b.img) : null
+      }))
+    };
+    const list = loadHistory();
+    list.unshift(entry);
+    saveHistory(list.slice(0, 10));
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const list = loadHistory();
+    const el = $("historyList");
+    el.innerHTML = "";
+    if (!list.length) {
+      el.innerHTML = '<div class="search-empty">Aucune carte sauvegardée pour l\u2019instant — enregistrée à chaque téléchargement.</div>';
+      return;
+    }
+    list.forEach((entry, i) => {
+      const div = document.createElement("div");
+      div.className = "history-item";
+      const d = new Date(entry.date);
+      const typeLabel = entry.type === "futures" ? "🔮 Futures" : "📖 Moment";
+      div.innerHTML =
+        "<span>" + typeLabel + " — " + d.toLocaleDateString("fr-FR") + " " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) + "</span>" +
+        '<button data-load="' + i + '" title="Charger">↺</button>' +
+        '<button class="del" data-del="' + i + '" title="Supprimer">✕</button>';
+      el.appendChild(div);
+    });
+  }
+
+  $("historyList").addEventListener("click", (e) => {
+    const loadBtn = e.target.closest("button[data-load]");
+    const delBtn = e.target.closest("button[data-del]");
+    const list = loadHistory();
+
+    if (delBtn) {
+      list.splice(parseInt(delBtn.dataset.del, 10), 1);
+      saveHistory(list);
+      renderHistory();
+      return;
+    }
+
+    if (!loadBtn) return;
+    const entry = list[parseInt(loadBtn.dataset.load, 10)];
+    if (!entry) return;
+
+    state.type = entry.type;
+    state.theme = entry.theme;
+    state.accent = entry.accent || "";
+    state.seed = entry.seed || 42;
+    state.doodles = entry.doodles || [];
+    document.querySelectorAll("#typeSeg button").forEach((b) => b.classList.toggle("active", b.dataset.type === state.type));
+    document.querySelectorAll("#themeSeg button").forEach((b) => b.classList.toggle("active", b.dataset.theme === state.theme));
+    document.querySelectorAll(".swatch").forEach((b) => b.classList.toggle("active", (b.dataset.accent || "") === state.accent));
+    $("momentFields").classList.toggle("hidden", state.type !== "moment");
+    $("futureFields").classList.toggle("hidden", state.type !== "futures");
+
+    $("label").value = entry.label || "";
+    $("watermark").value = entry.watermark || "@chocolat_et_livres";
+    $("title").value = entry.title || "";
+    $("author").value = entry.author || "";
+    $("genres").value = (entry.genres || []).join(", ");
+    $("page").value = entry.page || "";
+    $("pages").value = entry.pages || "";
+
+    const loadImg = (src) => new Promise((resolve) => {
+      if (!src) { resolve(null); return; }
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+
+    Promise.all([
+      loadImg(entry.cover),
+      Promise.all((entry.books || []).map((b) => loadImg(b.cover).then((img) => ({ img, title: b.title, author: b.author }))))
+    ]).then(([coverImg, books]) => {
+      state.coverImg = coverImg;
+      state.books = books.length ? books : state.books;
+      renderBooks();
+      draw();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  });
+
+  /* ---------- export ---------- */
+
+  $("downloadBtn").addEventListener("click", () => {
+    let url;
+    try {
+      url = canvas.toDataURL("image/png");
+    } catch (err) {
+      alert("Export impossible : une couverture vient d'un serveur qui bloque l'export. Importe-la depuis un fichier image à la place.");
+      return;
+    }
+    addToHistory(getData());
     const link = document.createElement("a");
     link.download = (state.type === "futures" ? "futures-lectures" : "lecture-du-moment") + ".png";
-    link.href = canvas.toDataURL("image/png");
+    link.href = url;
     link.click();
   });
+
+  /* ---------- init ---------- */
 
   state.books = [
     { img: null, title: "", author: "" },
@@ -294,6 +673,7 @@
     { img: null, title: "", author: "" }
   ];
   renderBooks();
+  renderHistory();
 
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(draw);

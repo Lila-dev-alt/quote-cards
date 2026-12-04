@@ -14,7 +14,9 @@ Générateur de visuels Instagram aux couleurs de la chaîne **@chocolat_et_livr
 3. Remplis les champs, importe la (les) couverture(s)
 4. Clique **⬇️ Télécharger la carte (PNG)** — export en 1080×1350 (format post Instagram 4:5)
 
-Tout se passe dans le navigateur, aucune image n'est envoyée sur un serveur.
+- Bouton **🎲 Mélanger le décor** : re-mélage aléatoire des étoiles et des petits éléments (lunes, cœurs, fleurs, étoiles dorées) du fond
+- Watermark « chocolat & livre » centré sous la barre de progression, personnalisable
+- Tout se passe dans le navigateur, aucune image n'est envoyée sur un serveur.
 
 ## Police manuscrite
 

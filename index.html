@@ -106,6 +106,9 @@
       <button data-theme="galaxie">🌌 Galaxie</button>
     </div>
 
+    <button class="btn secondary" id="shuffleBtn" style="margin-top:14px">🎲 Mélanger le décor</button>
+    <p class="hint">Re-mélange aléatoirement les étoiles et les petits éléments (lunes, cœurs, fleurs, étoiles dorées) du fond.</p>
+
     <label>Titre de la carte</label>
     <input type="text" id="label" placeholder="Lecture du moment">
 
@@ -160,6 +163,7 @@
   const state = {
     type: "moment",
     theme: "chocolat",
+    seed: 42,
     coverImg: null,
     books: []
   };
@@ -206,6 +210,7 @@
     return {
       type: state.type,
       theme: state.theme,
+      seed: state.seed,
       label: document.getElementById("label").value,
       watermark: document.getElementById("watermark").value,
       coverImg: state.coverImg,
@@ -237,6 +242,11 @@
     if (!btn) return;
     state.theme = btn.dataset.theme;
     document.querySelectorAll("#themeSeg button").forEach((b) => b.classList.toggle("active", b === btn));
+    draw();
+  });
+
+  document.getElementById("shuffleBtn").addEventListener("click", () => {
+    state.seed = 1 + Math.floor(Math.random() * 1000000000);
     draw();
   });
 

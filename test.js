@@ -44,4 +44,13 @@ const themed = qc.resolveTheme("galaxie", "#ff0000");
 assert(themed.accent === "#ff0000" && themed.bgMid === qc.THEMES.galaxie.bgMid, "resolveTheme surcharge l'accent seulement");
 assert(qc.resolveTheme("galaxie").accent === qc.THEMES.galaxie.accent, "accent par défaut conservé");
 
+// ---------- tags de genres déplaçables ----------
+const cover = qc.momentCover();
+assert(cover.x + cover.w / 2 === qc.W / 2, "couverture centrée");
+assert(cover.w === 430 && cover.h === 620, "dimensions couverture");
+const spots = qc.defaultTagPositions(cover);
+assert(spots.length === 6, "6 positions de tags par défaut");
+assert(spots.every((s) => s.align === "left" || s.align === "right"), "alignement left/right");
+assert(spots.every((s) => s.x >= 60 && s.x <= qc.W - 60 && s.y >= cover.y && s.y <= cover.y + cover.h), "positions dans la zone couverture");
+
 console.log("Tous les tests quote-cards passent ✅");

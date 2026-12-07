@@ -249,8 +249,8 @@
     ctx.stroke();
   }
 
-  function drawGenreTags(ctx, tags, cover, theme) {
-    const spots = [
+  function defaultTagPositions(cover) {
+    return [
       { x: 150, y: cover.y + 30, align: "left" },
       { x: W - 150, y: cover.y + 30, align: "right" },
       { x: 110, y: cover.y + cover.h * 0.45, align: "left" },
@@ -258,10 +258,21 @@
       { x: 150, y: cover.y + cover.h - 26, align: "left" },
       { x: W - 150, y: cover.y + cover.h - 26, align: "right" }
     ];
+  }
+
+  function momentCover() {
+    const coverW = 430;
+    const coverH = 620;
+    return { x: (W - coverW) / 2, y: 290, w: coverW, h: coverH };
+  }
+
+  function drawGenreTags(ctx, tags, cover, theme, positions) {
+    const defaults = defaultTagPositions(cover);
+    const spots = (positions && positions.length ? positions : defaults);
     ctx.font = "600 42px " + FONT_CURSIVE;
     ctx.textBaseline = "middle";
     for (let i = 0; i < tags.length && i < 6; i++) {
-      const spot = spots[i];
+      const spot = spots[i] || defaults[i];
       const doodleSize = 14;
       const dx = spot.align === "left" ? spot.x + 10 : spot.x - 10;
       drawDoodle(ctx, i, dx, spot.y, doodleSize, theme.doodle, 0.9, true);
@@ -320,13 +331,11 @@
   };
 
   function drawMomentCard(ctx, data, theme, seed) {
-    const coverW = 430;
-    const coverH = 620;
-    const cover = { x: (W - coverW) / 2, y: 290, w: coverW, h: coverH };
+    const cover = momentCover();
 
     drawDoodles(ctx, data.doodles, theme);
-    drawCover(ctx, data.coverImg, cover.x, cover.y, coverW, coverH, theme, data.title || "couverture");
-    drawGenreTags(ctx, data.genres || [], cover, theme);
+    drawCover(ctx, data.coverImg, cover.x, cover.y, cover.w, cover.h, theme, data.title || "couverture");
+    drawGenreTags(ctx, data.genres || [], cover, theme, data.tagPositions);
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -451,7 +460,7 @@
     return Object.assign({}, base, { accent });
   }
 
-  const api = { THEMES, W, H, FONT_CURSIVE, FONT_SERIF, mulberry32, wrapText, roundRect, render, DOODLES, generateDoodles, drawDoodles, AVOID, resolveTheme };
+  const api = { THEMES, W, H, FONT_CURSIVE, FONT_SERIF, mulberry32, wrapText, roundRect, render, DOODLES, generateDoodles, drawDoodles, AVOID, resolveTheme, defaultTagPositions, momentCover };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.quoteCards = api;

@@ -16,6 +16,7 @@ Générateur de visuels Instagram aux couleurs de la chaîne **@chocolat_et_livr
 
 - Bouton **🎲 Mélanger le décor** : re-mélage aléatoire des étoiles et des petits éléments (lunes, cœurs, fleurs, étoiles dorées) du fond
 - **Doodles ajustables** : glisse-les à la souris (ou au doigt) pour les placer exactement où tu veux, double-clic pour supprimer, bouton pour en ajouter
+- **Tags de genres déplaçables** : glisse chaque tag (Mystères, Cosy…) n'importe où sur la carte, double-clic pour le réaligner à sa place d'origine
 - **🔍 Recherche automatique des couvertures** : tape le titre du livre, la couverture, l'auteur et le titre sont remplis via Open Library
 - **Couleur d'accent au choix** : or, cuivre, lavande, rose ou sauge
 - **🕘 Historique** : les 10 dernières cartes sont sauvegardées localement, rechargables en un clic

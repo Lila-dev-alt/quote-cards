@@ -208,7 +208,7 @@
     <div class="canvas-wrap" id="canvasWrap">
       <canvas id="canvas" width="1080" height="1350"></canvas>
     </div>
-    <p class="hint" style="text-align:center">Astuce : glisse les doodles directement sur l'aperçu, double-clic pour supprimer.</p>
+    <p class="hint" style="text-align:center">Astuce : glisse les doodles et les tags de genres directement sur l'aperçu, double-clic pour supprimer un doodle / réaligner un tag.</p>
   </div>
 </div>
 
@@ -224,6 +224,7 @@
     accent: "",
     seed: 42,
     doodles: qc.generateDoodles(42, qc.AVOID.moment),
+    tagPositions: null,
     coverImg: null,
     books: []
   };
@@ -241,6 +242,7 @@
       accent: state.accent,
       seed: state.seed,
       doodles: state.doodles,
+      tagPositions: state.tagPositions,
       label: $("label").value,
       watermark: $("watermark").value,
       coverImg: state.coverImg,
@@ -322,11 +324,44 @@
     return -1;
   }
 
+  /* ---------- tags de genres déplaçables ---------- */
+
+  function currentTagPositions() {
+    const defaults = qc.defaultTagPositions(qc.momentCover());
+    if (!state.tagPositions) return defaults;
+    return defaults.map((d, i) => state.tagPositions[i] || d);
+  }
+
+  function hitTag(pt) {
+    if (state.type !== "moment") return -1;
+    const tags = $("genres").value.split(",").map((s) => s.trim()).filter(Boolean);
+    if (!tags.length) return -1;
+    const ctx = canvas.getContext("2d");
+    ctx.font = "600 42px " + qc.FONT_CURSIVE;
+    const positions = currentTagPositions();
+    for (let i = Math.min(tags.length, 6) - 1; i >= 0; i--) {
+      const spot = positions[i];
+      const w = ctx.measureText(tags[i]).width;
+      const textX = spot.align === "left" ? spot.x + 36 : spot.x - 36;
+      const x0 = spot.align === "left" ? spot.x - 8 : textX - w - 8;
+      const x1 = spot.align === "left" ? textX + w + 8 : spot.x + 8;
+      if (pt.x >= x0 && pt.x <= x1 && Math.abs(pt.y - spot.y) <= 30) return i;
+    }
+    return -1;
+  }
+
   let dragIdx = -1;
+  let dragTag = -1;
   canvas.classList.add("doodle-mode");
 
   canvas.addEventListener("pointerdown", (e) => {
     const pt = canvasPoint(e);
+    dragTag = hitTag(pt);
+    if (dragTag !== -1) {
+      canvas.setPointerCapture(e.pointerId);
+      e.preventDefault();
+      return;
+    }
     dragIdx = hitDoodle(pt);
     if (dragIdx !== -1) {
       canvas.setPointerCapture(e.pointerId);
@@ -335,17 +370,37 @@
   });
 
   canvas.addEventListener("pointermove", (e) => {
-    if (dragIdx === -1) return;
     const pt = canvasPoint(e);
+    if (dragTag !== -1) {
+      if (!state.tagPositions) state.tagPositions = qc.defaultTagPositions(qc.momentCover());
+      const prev = state.tagPositions[dragTag];
+      const align = prev ? prev.align : qc.defaultTagPositions(qc.momentCover())[dragTag].align;
+      state.tagPositions[dragTag] = {
+        x: Math.max(60, Math.min(qc.W - 60, pt.x)),
+        y: Math.max(40, Math.min(qc.H - 40, pt.y)),
+        align
+      };
+      draw();
+      return;
+    }
+    if (dragIdx === -1) return;
     state.doodles[dragIdx].x = Math.max(20, Math.min(qc.W - 20, pt.x));
     state.doodles[dragIdx].y = Math.max(20, Math.min(qc.H - 20, pt.y));
     draw();
   });
 
-  canvas.addEventListener("pointerup", () => { dragIdx = -1; });
+  canvas.addEventListener("pointerup", () => { dragIdx = -1; dragTag = -1; });
 
   canvas.addEventListener("dblclick", (e) => {
     const pt = canvasPoint(e);
+    const tIdx = hitTag(pt);
+    if (tIdx !== -1) {
+      if (state.tagPositions && state.tagPositions[tIdx]) {
+        delete state.tagPositions[tIdx];
+        draw();
+      }
+      return;
+    }
     const idx = hitDoodle(pt);
     if (idx !== -1) {
       state.doodles.splice(idx, 1);
